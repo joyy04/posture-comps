@@ -1,12 +1,16 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.IO;
+using System.Text;
 
 public class PostureManager : MonoBehaviour
 {
     [Header("UI References")]
     public Image statusIndicator;
     public TMP_Text scoreLabel;
+    public Button recordButton;
+    public TMP_Text recordButtonLabel; // drag the button's own text here
 
     [Header("Mocopi Source")]
     public Animator avatarAnimator;
@@ -16,7 +20,6 @@ public class PostureManager : MonoBehaviour
     [Range(0, 100)] public float goodThreshold = 70f;
 
     [Header("Lean Sensitivity")]
-    [Tooltip("Degrees of forward lean that counts as fully bad posture (score 0)")]
     public float maxLeanAngle = 30f;
 
     [Header("Colors")]
@@ -25,6 +28,15 @@ public class PostureManager : MonoBehaviour
     public Color badColor = Color.red;
 
     private float postureScore = 100f;
+    private bool isRecording = false;
+    private StringBuilder csvData;
+    private float recordingStartTime;
+
+    void Start()
+    {
+        if (recordButton != null)
+            recordButton.onClick.AddListener(ToggleRecording);
+    }
 
     void Update()
     {
@@ -40,6 +52,12 @@ public class PostureManager : MonoBehaviour
         postureScore = Mathf.Clamp(100f - (leanAngle / maxLeanAngle) * 100f, 0f, 100f);
 
         UpdateIndicator(postureScore);
+
+        if (isRecording)
+        {
+            float elapsed = Time.time - recordingStartTime;
+            csvData.AppendLine($"{elapsed:F2},{postureScore:F1},{leanAngle:F1}");
+        }
     }
 
     void UpdateIndicator(float score)
@@ -58,5 +76,39 @@ public class PostureManager : MonoBehaviour
 
         if (scoreLabel != null)
             scoreLabel.text = Mathf.RoundToInt(score).ToString();
+    }
+
+    void ToggleRecording()
+    {
+        if (!isRecording)
+        {
+            // Start recording
+            isRecording = true;
+            recordingStartTime = Time.time;
+            csvData = new StringBuilder();
+            csvData.AppendLine("TimeElapsed,PostureScore,LeanAngle");
+
+            if (recordButtonLabel != null)
+                recordButtonLabel.text = "Stop Recording";
+        }
+        else
+        {
+            // Stop recording and save
+            isRecording = false;
+            SaveRecording();
+
+            if (recordButtonLabel != null)
+                recordButtonLabel.text = "Start Recording";
+        }
+    }
+
+    void SaveRecording()
+    {
+        string fileName = $"PostureSession_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.csv";
+        string filePath = Path.Combine(Application.persistentDataPath, fileName);
+
+        File.WriteAllText(filePath, csvData.ToString());
+
+        Debug.Log($"Recording saved to: {filePath}");
     }
 }
