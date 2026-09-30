@@ -10,10 +10,13 @@ public class PostureManager : MonoBehaviour
     public Image statusIndicator;
     public TMP_Text scoreLabel;
     public Button recordButton;
-    public TMP_Text recordButtonLabel; // drag the button's own text here
+    public TMP_Text recordButtonLabel;
 
     [Header("Mocopi Source")]
     public Animator avatarAnimator;
+
+    [Header("BVH Recording")]
+    public BVHRecorder bvhRecorder; // drag the BVHRecorder component here
 
     [Header("Thresholds")]
     [Range(0, 100)] public float badThreshold = 40f;
@@ -88,6 +91,12 @@ public class PostureManager : MonoBehaviour
             csvData = new StringBuilder();
             csvData.AppendLine("TimeElapsed,PostureScore,LeanAngle");
 
+            if (bvhRecorder != null)
+            {
+                bvhRecorder.clearCapture();
+                bvhRecorder.capturing = true;
+            }
+
             if (recordButtonLabel != null)
                 recordButtonLabel.text = "Stop Recording";
         }
@@ -96,6 +105,14 @@ public class PostureManager : MonoBehaviour
             // Stop recording and save
             isRecording = false;
             SaveRecording();
+
+            if (bvhRecorder != null)
+            {
+                bvhRecorder.capturing = false;
+                bvhRecorder.filename = $"PostureSession_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.bvh";
+                bvhRecorder.saveBVH();
+                Debug.Log($"BVH recording saved to: {bvhRecorder.lastSavedFile}");
+            }
 
             if (recordButtonLabel != null)
                 recordButtonLabel.text = "Start Recording";
@@ -106,9 +123,7 @@ public class PostureManager : MonoBehaviour
     {
         string fileName = $"PostureSession_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.csv";
         string filePath = Path.Combine(Application.persistentDataPath, fileName);
-
         File.WriteAllText(filePath, csvData.ToString());
-
-        Debug.Log($"Recording saved to: {filePath}");
+        Debug.Log($"CSV recording saved to: {filePath}");
     }
 }

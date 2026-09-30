@@ -290,6 +290,7 @@ MonoBehaviour:
   recordButton: {fileID: 2035280919}
   recordButtonLabel: {fileID: 892209429}
   avatarAnimator: {fileID: 6251096842674983041}
+  bvhRecorder: {fileID: 6740635035550157510}
   badThreshold: 40
   goodThreshold: 70
   maxLeanAngle: 30
@@ -2042,6 +2043,7 @@ GameObject:
   - component: {fileID: 6740635035550157509}
   - component: {fileID: 6251096842674983041}
   - component: {fileID: 6251096842674983040}
+  - component: {fileID: 6740635035550157510}
   m_Layer: 0
   m_Name: MocopiAvatar
   m_TagString: Untagged
@@ -2120,6 +2122,67 @@ Transform:
   - {fileID: 3094939121814905570}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6740635035550157510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6251096842674983039}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: edcdce93b31acf44fb79afefc3037068, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp-firstpass::BVHRecorder
+  frameRate: 60
+  directory: 
+  filename: 
+  overwrite: 0
+  blender: 1
+  capturing: 0
+  enforceHumanoidBones: 0
+  renameBones: 0
+  catchUp: 1
+  scripted: 0
+  targetAvatar: {fileID: 6251096842674983041}
+  rootBone: {fileID: 0}
+  bones:
+  - {fileID: 8521331683799259982}
+  - {fileID: 8575963688881779101}
+  - {fileID: 3165001891011685021}
+  - {fileID: 1581263079903829170}
+  - {fileID: 5131292928212105981}
+  - {fileID: 7284998484038387588}
+  - {fileID: 7893329439599733520}
+  - {fileID: 8976134534755329182}
+  - {fileID: 1502322965892338123}
+  - {fileID: 3131345785697308730}
+  - {fileID: 3898183564360967693}
+  - {fileID: 2870468564680798640}
+  - {fileID: 9018060378079362207}
+  - {fileID: 4109088387357945693}
+  - {fileID: 1583227538598317287}
+  - {fileID: 3874122259273126372}
+  - {fileID: 7293506862190500215}
+  - {fileID: 7147910432174681747}
+  - {fileID: 1348478733949541266}
+  - {fileID: 2814822509310214228}
+  - {fileID: 168265836321265570}
+  - {fileID: 6328512958432645617}
+  - {fileID: 5431972702852790290}
+  - {fileID: 7932952832089764564}
+  - {fileID: 9079476114007679009}
+  - {fileID: 1253609748088029439}
+  - {fileID: 1131086945942372574}
+  - {fileID: 8288705979849093760}
+  - {fileID: 7265385896295931974}
+  - {fileID: 5786394554154449561}
+  - {fileID: 711589131885749210}
+  - {fileID: 9165035380527196259}
+  - {fileID: 7069082025368202532}
+  - {fileID: 2724524280955147790}
+  frameNumber: 0
+  lastSavedFile: 
 --- !u!1 &6821321297264359874
 GameObject:
   m_ObjectHideFlags: 0
