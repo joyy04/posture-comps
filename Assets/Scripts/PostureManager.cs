@@ -11,19 +11,24 @@ public class PostureManager : MonoBehaviour
     public TMP_Text scoreLabel;
     public Button recordButton;
     public TMP_Text recordButtonLabel;
+    public Button modeButton;
+    public TMP_Text modeButtonLabel;
 
     [Header("Mocopi Source")]
     public Animator avatarAnimator;
 
     [Header("BVH Recording")]
-    public BVHRecorder bvhRecorder; // drag the BVHRecorder component here
+    public BVHRecorder bvhRecorder;
 
-    [Header("Thresholds")]
-    [Range(0, 100)] public float badThreshold = 40f;
-    [Range(0, 100)] public float goodThreshold = 70f;
+    [Header("Thresholds - Sitting")]
+    [Range(0, 100)] public float sittingBadThreshold = 40f;
+    [Range(0, 100)] public float sittingGoodThreshold = 70f;
+    public float sittingMaxLeanAngle = 30f;
 
-    [Header("Lean Sensitivity")]
-    public float maxLeanAngle = 30f;
+    [Header("Thresholds - Standing")]
+    [Range(0, 100)] public float standingBadThreshold = 40f;
+    [Range(0, 100)] public float standingGoodThreshold = 70f;
+    public float standingMaxLeanAngle = 20f;
 
     [Header("Colors")]
     public Color goodColor = Color.green;
@@ -34,11 +39,23 @@ public class PostureManager : MonoBehaviour
     private bool isRecording = false;
     private StringBuilder csvData;
     private float recordingStartTime;
+    private bool isStandingMode = false;
 
     void Start()
     {
         if (recordButton != null)
             recordButton.onClick.AddListener(ToggleRecording);
+
+        if (modeButton != null)
+            modeButton.onClick.AddListener(ToggleMode);
+    }
+
+    void ToggleMode()
+    {
+        isStandingMode = !isStandingMode;
+
+        if (modeButtonLabel != null)
+            modeButtonLabel.text = isStandingMode ? "Standing" : "Sitting";
     }
 
     void Update()
@@ -52,18 +69,24 @@ public class PostureManager : MonoBehaviour
 
         Vector3 spineVector = (head.position - hips.position).normalized;
         float leanAngle = Vector3.Angle(spineVector, Vector3.up);
+
+        float badThreshold = isStandingMode ? standingBadThreshold : sittingBadThreshold;
+        float goodThreshold = isStandingMode ? standingGoodThreshold : sittingGoodThreshold;
+        float maxLeanAngle = isStandingMode ? standingMaxLeanAngle : sittingMaxLeanAngle;
+
         postureScore = Mathf.Clamp(100f - (leanAngle / maxLeanAngle) * 100f, 0f, 100f);
 
-        UpdateIndicator(postureScore);
+        UpdateIndicator(postureScore, badThreshold, goodThreshold);
 
         if (isRecording)
         {
+            string mode = isStandingMode ? "Standing" : "Sitting";
             float elapsed = Time.time - recordingStartTime;
-            csvData.AppendLine($"{elapsed:F2},{postureScore:F1},{leanAngle:F1}");
+            csvData.AppendLine($"{elapsed:F2},{postureScore:F1},{leanAngle:F1},{mode}");
         }
     }
 
-    void UpdateIndicator(float score)
+    void UpdateIndicator(float score, float badThreshold, float goodThreshold)
     {
         Color targetColor;
 
@@ -85,11 +108,10 @@ public class PostureManager : MonoBehaviour
     {
         if (!isRecording)
         {
-            // Start recording
             isRecording = true;
             recordingStartTime = Time.time;
             csvData = new StringBuilder();
-            csvData.AppendLine("TimeElapsed,PostureScore,LeanAngle");
+            csvData.AppendLine("TimeElapsed,PostureScore,LeanAngle,Mode");
 
             if (bvhRecorder != null)
             {
@@ -102,14 +124,14 @@ public class PostureManager : MonoBehaviour
         }
         else
         {
-            // Stop recording and save
             isRecording = false;
             SaveRecording();
 
             if (bvhRecorder != null)
             {
                 bvhRecorder.capturing = false;
-                bvhRecorder.filename = $"PostureSession_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.bvh";
+                string mode = isStandingMode ? "Standing" : "Sitting";
+                bvhRecorder.filename = $"PostureSession_{mode}_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.bvh";
                 bvhRecorder.saveBVH();
                 Debug.Log($"BVH recording saved to: {bvhRecorder.lastSavedFile}");
             }
@@ -121,7 +143,8 @@ public class PostureManager : MonoBehaviour
 
     void SaveRecording()
     {
-        string fileName = $"PostureSession_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.csv";
+        string mode = isStandingMode ? "Standing" : "Sitting";
+        string fileName = $"PostureSession_{mode}_{System.DateTime.Now:yyyy-MM-dd_HH-mm-ss}.csv";
         string filePath = Path.Combine(Application.persistentDataPath, fileName);
         File.WriteAllText(filePath, csvData.ToString());
         Debug.Log($"CSV recording saved to: {filePath}");
