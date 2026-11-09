@@ -35,6 +35,36 @@ public class SkeletonVisualizer : MonoBehaviour
 
     private Dictionary<HumanBodyBones, GameObject> jointSpheres = new Dictionary<HumanBodyBones, GameObject>();
     private Dictionary<HumanBodyBones, LineRenderer> boneLines = new Dictionary<HumanBodyBones, LineRenderer>();
+    private Dictionary<HumanBodyBones, Renderer> sphereRenderers = new Dictionary<HumanBodyBones, Renderer>();
+
+    // ---------- Highlighting (used by PostureCoach) ----------
+
+    /// <summary>Colors the given joints and the bones leading to them; everything else returns to normal.</summary>
+    public void SetHighlight(ICollection<HumanBodyBones> bones, Color color)
+    {
+        foreach (var kvp in boneLines)
+        {
+            Color c = bones.Contains(kvp.Key) ? color : lineColor;
+            kvp.Value.startColor = c;
+            kvp.Value.endColor = c;
+            kvp.Value.startWidth = kvp.Value.endWidth = bones.Contains(kvp.Key) ? lineWidth * 2f : lineWidth;
+        }
+        foreach (var kvp in jointSpheres)
+        {
+            if (!sphereRenderers.TryGetValue(kvp.Key, out Renderer r))
+            {
+                r = kvp.Value.GetComponent<Renderer>();
+                sphereRenderers[kvp.Key] = r;
+            }
+            r.material.color = bones.Contains(kvp.Key) ? color : jointColor;
+        }
+    }
+
+    /// <summary>Returns every joint and bone to its normal color.</summary>
+    public void ClearHighlight()
+    {
+        SetHighlight(new HumanBodyBones[0], lineColor);
+    }
 
     void Start()
     {
