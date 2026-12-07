@@ -1,6 +1,7 @@
 # Posture Coach: Real-Time Posture Monitoring with Wearable IMU Sensors
 
 **Joy Botros** · Occidental College · Computer Science Senior Comprehensive Project (2026)
+
 Advisor: Professor Hector M. Camarillo Abad
 
 ## Overview
