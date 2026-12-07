@@ -63,4 +63,4 @@ The script prints every result reported in the paper and saves them as CSV files
 
 ## Data
 
-All participant data is identified only by participant number. `Data/Survey/round1_survey.csv` and `round2_survey.csv` contain the usability scores used by the analysis. `Data/Survey/full/` contains the complete survey responses, including demographic and health questions, with names, IP addresses, and locations removed. **This repository contains sensitive participant information and should remain private.** Original BVH motion recordings are available at: [Google Drive link]
+All participant data is identified only by participant number. `Data/Survey/round1_survey.csv` and `round2_survey.csv` contain the usability scores used by the analysis. `Data/Survey/full/` contains the complete survey responses, including demographic and health questions, with names, IP addresses, and locations removed. Original BVH motion recordings are available at: https://drive.google.com/drive/folders/1vL9ZEYhPQj_ODAwO5vTSDe6ZLIRqVN6I?usp=sharing
