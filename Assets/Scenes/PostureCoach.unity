@@ -842,7 +842,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &637059498
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3167,6 +3167,76 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1645050002}
   m_CullTransparentMesh: 1
+--- !u!1 &1712691359
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1712691361}
+  - component: {fileID: 1712691360}
+  m_Layer: 0
+  m_Name: PostureCoach
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1712691360
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1712691359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b3f0b18bd1a9ba4281ee0380a6dae86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PostureCoach
+  avatarAnimator: {fileID: 6251096842674983041}
+  skeleton: {fileID: 1173846940}
+  hideOnStart:
+  - {fileID: 637059497}
+  - {fileID: 50164192}
+  settings:
+    prepSeconds: 5
+    recordSeconds: 10
+    maxWobbleDegrees: 2.5
+    sitAboveThighAngle: 40
+    standBelowThighAngle: 30
+    modeHoldSeconds: 2
+    pauseAfterSwitchSeconds: 5
+    sitSlouchForwardLean: 4.5
+    sitSlouchPelvicTilt: 15
+    sitLeanShoulderTilt: 2.4
+    legsCrossedThighSymmetry: 5.1
+    standSlouchForwardLean: 3
+    standSlouchPelvicTilt: 23
+    weightShiftBodySway: 2.7
+    yellowAfterSeconds: 1
+    alertAfterSeconds: 20
+    clearAfterSeconds: 3
+    repeatAlertSeconds: 60
+    summaryEveryMinutes: 5
+    playSounds: 1
+--- !u!4 &1712691361
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1712691359}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1962573576
 GameObject:
   m_ObjectHideFlags: 0
@@ -4877,3 +4947,4 @@ SceneRoots:
   - {fileID: 637059498}
   - {fileID: 50164194}
   - {fileID: 1173846941}
+  - {fileID: 1712691361}

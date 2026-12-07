@@ -1,0 +1,6 @@
+Rule,Accuracy of Posture Coach cutoffs (%),Cross-validated accuracy (%)
+Sitting slouch,96.6,95.1
+Sitting lean,98.6,99.5
+Legs crossed,100.0,99.7
+Standing slouch,97.4,97.2
+Weight shift,99.6,98.8
