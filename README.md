@@ -20,7 +20,7 @@ The system detects five posture problems:
 
 The cutoffs were chosen using recordings from 23 participants. Across all participants, the rules reached 97–100% balanced accuracy, and cross-validation on participants left out of choosing the cutoffs gave 95–100%. In a second round of user testing, the system received an average System Usability Scale score of 75.8.
 
-The full paper is available here: [link to paper]
+The full paper is available here: (https://drive.google.com/file/d/1gdFZCKPyTlRFDaxrUsq3CM-BdVIZj3YK/view?usp=sharing)
 
 ## Repository Structure
 
