@@ -1,8 +1,6 @@
-# Posture Coach: Real-Time Posture Monitoring with Wearable IMU Sensors
+# Posture Coach: A Real-Time Posture Monitoring System with Wearable Motion Sensors
 
 **Joy Botros** · Occidental College · Computer Science Senior Comprehensive Project (2026)
-
-Advisor: Professor Hector M. Camarillo Abad
 
 ## Overview
 
@@ -20,7 +18,7 @@ The system detects five posture problems:
 | Standing | Slouching | Forward Lean > 3.0° or Pelvic Tilt < −23° |
 | Standing | Shifting weight | Body Sway > 2.7° |
 
-The cutoffs were chosen using recordings from 23 participants. Across all participants, the rules reached 96.6–100% balanced accuracy, and cross-validation on participants left out of choosing the cutoffs gave 95.1–99.7%. In a second round of user testing, the system received an average System Usability Scale score of 75.8.
+The cutoffs were chosen using recordings from 23 participants. Across all participants, the rules reached 97–100% balanced accuracy, and cross-validation on participants left out of choosing the cutoffs gave 95–100%. In a second round of user testing, the system received an average System Usability Scale score of 75.8.
 
 The full paper is available here: [link to paper]
 
