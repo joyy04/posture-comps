@@ -1,0 +1,481 @@
+\documentclass[10pt,twocolumn]{article}
+
+% use the oxycomps style file
+\usepackage{oxycomps}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{float}
+\newcommand{\dg}{\textdegree}
+\Urlmuskip=0mu plus 0mu
+\makeatletter\g@addto@macro{\UrlBreaks}{\do\a\do\b\do\c\do\d\do\e\do\f\do\g\do\h\do\i\do\j\do\k\do\l\do\m\do\n\do\o\do\p\do\q\do\r\do\s\do\t\do\u\do\v\do\w\do\x\do\y\do\z\do\A\do\B\do\C\do\D\do\E\do\F\do\G\do\H\do\I\do\J\do\K\do\L\do\M\do\N\do\O\do\P\do\Q\do\R\do\S\do\T\do\U\do\V\do\W\do\X\do\Y\do\Z\do\0\do\1\do\2\do\3\do\4\do\5\do\6\do\7\do\8\do\9}\makeatother
+
+% usage: \fixme[comments describing issue]{text to be fixed}
+\newcommand{\fixme}[2][]{#2}
+\renewcommand{\fixme}[2][]{\textcolor{red}{#2}}
+
+% read references.bib for the bibtex data
+\bibliography{references}
+
+% include metadata in the generated pdf file
+\pdfinfo{
+    /Title (Posture Coach: 
+    
+    A Real-Time Posture Monitoring System with Wearable Motion Sensors)
+    /Author (Joy Botros)
+}
+
+% set the title and author information
+\title{Posture Coach: 
+
+A Real-Time Posture Monitoring System with Wearable Motion Sensors}
+\author{Joy Botros}
+\affiliation{Occidental College}
+\email{botros@oxy.edu}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Poor posture is a common health concern among desk workers and college students, and most wearable posture monitoring systems focus on classification accuracy while paying less attention to how differences between bodies affect sensor readings and whether users find the feedback helpful. This paper presents the Posture Coach, a real-time posture monitoring system that streams data from twelve Sony Mocopi IMU sensors into Unity. The system calibrates to each user's own neutral posture, automatically detects whether the user is sitting or standing, and gives escalating yellow and red alerts for five posture problems: slouching while sitting, leaning to one side, crossing the legs, slouching while standing, and shifting weight onto one leg. Cutoff rules for each problem were chosen using recordings from 23 participants and reached 95--100\% balanced accuracy. In a second round of user testing, the final system received an average System Usability Scale score of 75.8, above the benchmark of 68.
+\end{abstract}
+
+\section{Introduction}
+
+Poor posture has become a widespread health concern among desk workers and college students, which can ultimately contribute to musculoskeletal disorders and chronic back pain. While research on wearable sensors for posture detection is a growing field, most existing systems focus more on classification accuracy than on whether users can actually use the feedback they receive, and very little research looks into how body type and individual differences in sensor placement affect measurement reliability.
+
+This paper presents my Computer Science senior comprehensive project, a real-time posture monitoring system using the Sony Mocopi wearable sensor system, which captures full-body orientation data from twelve compact Inertial Measurement Unit (IMU) sensors. The data is streamed into Unity, where it drives a 3D avatar that shows the user's posture in real time. Joint angles extracted from the sensor data are compared against thresholds for good posture that are calibrated to the individual user's body, and the system gives yellow and red alerts when posture moves outside the acceptable range while sitting or standing. User testing was conducted with 23 participants of different body types and heights to set and test these thresholds, and a second round of testing evaluated how helpful participants found the feedback.
+
+\subsection{Problem Context}\label{sec:context}
+
+Poor sitting posture is something that most desk workers and college students deal with on a daily basis, often without realizing it. Musculoskeletal disorders are among the most common causes of disability worldwide, and low back pain in particular is the leading cause of disability across 160 countries, affecting an estimated 1.71 billion people~\cite{lind2023}. Burdorf and Sorock's review of 35 epidemiological studies found consistent associations between constrained sitting positions and back disorders across a wide range of occupational groups~\cite{burdorf1997}. Posture also affects how well people work, as Wang et al.\ found that switching to a standing posture at a sit-stand desk produced an approximately 6.5\% immediate improvement in work productivity~\cite{wang2023}.
+
+Additionally, work-related musculoskeletal disorders account for roughly 40\% of global compensation costs for occupational injuries and diseases, and sedentary behaviors are projected to cost an estimated \$300 billion annually by 2030~\cite{odesola2025}. Even so, there are very few accessible solutions. Ergonomic furniture, physical therapy, and clinical motion analysis systems are expensive and not the most practical for everyday use, and many posture monitors rely on feedback that people get used to ignoring.
+
+\subsection{Gap in Existing Work}
+
+Wearable IMU based systems are a promising approach to this problem. Huang et al.'s systematic review of 82 studies found that IMU sensors are the most widely used and accurate technology for posture monitoring, with systems regularly achieving around 90\% detection accuracy~\cite{huang2023}. However, two problems persist across most of this work. First, most systems focus on classification accuracy without dealing with whether their feedback actually leads to behavior change~\cite{odesola2025}. Second, most studies use small samples and do not account for how differences in body type, torso length, and spinal curvature affect sensor readings~\cite{koca2025}, even though Michaud et al.\ found that offsets between IMU measurements and actual spine orientations are subject-specific and must be corrected individually~\cite{michaud2022}.
+
+I was also unable to find any published work using the Sony Mocopi system for posture monitoring. Its twelve sensors provide full-body coverage, which is much more thorough than the one or two-sensor setups common in posture research. This project uses this technology to address three gaps: the lack of full-body IMU coverage for both sitting and standing posture, the lack of real-time feedback grounded in joint angle data, and the need for calibration that accounts for how individual bodies interact with sensor placement.
+
+%%
+%% SECTION 2: Technical Background
+%%
+\section{Technical Background}
+
+This section introduces the sensors and data used in this project and describes the statistical methods used to choose and evaluate the posture cutoffs and to measure usability.
+
+\subsection{Inertial Measurement Units (IMUs)}
+
+An inertial measurement unit, or IMU, is a small sensor that measures motion and orientation by combining data from multiple internal components. Most IMUs used in posture research are nine-axis, containing a three-axis accelerometer that detects the direction of gravity, a three-axis gyroscope that measures how fast the sensor is rotating, and a three-axis magnetometer that tracks orientation relative to the Earth's magnetic field to correct for drift. Algorithms like the Madgwick filter or the extended Kalman filter combine these readings into a stable estimate of the sensor's orientation in 3D space~\cite{michaud2022,petropoulos2017}. The Mocopi sensors are six-axis, meaning they contain an accelerometer and a gyroscope but no magnetometer~\cite{sonyspecs}, so their orientation estimate can slowly drift over long sessions.
+
+IMUs are well suited to posture monitoring because they are small, wireless, low cost, and able to measure orientation continuously without an external camera, so they can be worn during daily activities outside of a lab~\cite{huang2023}.
+
+\subsection{The Sony Mocopi System and BVH Data}
+
+The Sony Mocopi is a compact, wireless full-body motion capture system originally designed for animation and virtual reality. The standard set includes six IMU sensors, and this project used Sony's twelve-sensor Professional Mode, which combines two sets~\cite{sonyxyn2025}. The sensors are worn on straps at the head, hip, both arms, wrists, hands, thighs, and ankles, and a PC application processes their data and either streams it live to other software or exports it in BVH format.
+
+BVH, which stands for Biovision Hierarchy, is a file format that encodes the rotation of each joint in a skeleton at every recorded frame. In this project, the live Mocopi data was streamed into Unity, a game engine widely used for interactive 3D applications, where the joint rotations drive a humanoid avatar whose joint positions are used to calculate posture angles. These angles are orientation-based features, which Tang et al.\ identified as the most useful type of feature for sitting posture detection~\cite{tang2020}.
+
+\subsection{Thresholds and Balanced Accuracy}\label{sec:ba}
+
+A threshold, or cutoff, is a single value that splits posture into ``good'' and ``poor.'' Any cutoff can make two kinds of mistakes, either missing poor posture or flagging good posture by mistake. Sensitivity is the share of poor posture moments the cutoff catches, and specificity is the share of good posture moments it correctly leaves alone. Lowering a cutoff raises sensitivity but lowers specificity, while raising it does the opposite. Balanced accuracy averages the two:
+\begin{equation}
+\text{Balanced accuracy} = \frac{\text{sensitivity} + \text{specificity}}{2}
+\end{equation}
+Balanced accuracy gives equal weight to catching poor posture and leaving good posture alone, so a system that flags everything or nothing scores just 50\%, the same as random guessing~\cite{brodersen2010}. Choosing the cutoff with the highest balanced accuracy is equivalent to maximizing Youden's J statistic (sensitivity + specificity $-$ 1), a standard method for choosing the best cutoff from a receiver operating characteristic (ROC) curve~\cite{youden1950}.
+
+Some posture problems show up in more than one angle, so a single cutoff may miss some of them. An OR rule combines two cutoffs and flags poor posture if either angle crosses its cutoff. Because good posture then has two chances to be flagged by mistake, the two cutoffs have to be chosen together by testing pairs of cutoffs and keeping the pair with the highest balanced accuracy.
+
+\subsection{Usability Measurement and Statistical Tests}\label{sec:sus}
+
+To measure how easy participants found the system to use, I chose the System Usability Scale (SUS), a widely used ten-item questionnaire~\cite{brooke1996}. Each item is rated from 1 (strongly disagree) to 5 (strongly agree). Odd-numbered items are worded positively and scored as the response minus 1, and even-numbered items are worded negatively and scored as 5 minus the response. The sum is multiplied by 2.5 to give a score from 0 to 100, where 68 is generally considered average~\cite{bangor2008,sauro2011}.
+
+Participants completed the SUS in two rounds of user testing. In the first round, 22 participants used an earlier version of the system (one person did not complete the usability survey), and in the second round, nine of those participants used the final system. Because both groups were small, a change in the average score could happen just by chance, depending on who happened to take part.
+
+To check whether the differences were statistically significant, meaning they were unlikely to be explained by chance alone, I used the Wilcoxon signed-rank test~\cite{wilcoxon1945}. I chose this test because it works well with small groups, since it does not assume the scores follow a bell curve, and because it is designed for paired data, comparing the same people at two different times. I used it to compare each returning participant's first and second round scores, and to compare the second round scores against the SUS average of 68. Neither comparison was statistically significant, which means the improvement in scores could be due to chance with this few participants (Section~\ref{sec:usability}).
+
+%%
+%% SECTION 3: Prior Work
+%%
+\section{Prior Work}
+
+This section reviews prior research in four areas: sensor technology and placement, approaches for classifying posture, feedback design, and real-time visualization. Each area shaped a specific design decision in this project.
+
+\subsection{Sensor Technology and Placement}
+
+A lot of research has focused on finding the best sensor types and placements for wearable posture monitoring. Nimshi et al.\ compared flex sensors, force-sensitive resistors, and IMUs on 250 participants and found that IMU based systems consistently achieved greater accuracy, temporal stability, and robustness~\cite{nimshi2026}, and Huang et al.'s review concluded that IMUs have become the dominant technology in the field because they capture orientation data across multiple body segments at the same time~\cite{huang2023}.
+
+Research has also shown that where sensors are placed turns out to be just as important as which sensors are used. Tang et al.\ found across 42 participants and 22 activities that at least two non-wrist sensors, placed at the hip, thigh, or ankle, worked much better than a single sensor, and that orientation features like tilt and rotation were more reliable than acceleration data for detecting sitting posture~\cite{tang2020}. This is why every angle in this project is an orientation-based tilt angle. Koca and Koca noted that body type and daily habits played a significant role in spinal deviation outcomes~\cite{koca2025}, and Michaud et al.\ found that sensor readings need to be individually corrected to account for differences between people~\cite{michaud2022}. Together, these studies show that sensor placement and individual body variation are two of the most important and underexplored challenges in wearable posture research.
+
+These findings shaped two decisions in this project. I used the full twelve-sensor Mocopi setup, including the thighs and ankles, so that both upper-body and leg postures could be measured, and I calibrated every angle to each user's own neutral posture to account for differences between body types.
+
+\subsection{Posture Classification Approaches}\label{sec:classification}
+
+Once sensor data is collected, posture monitoring systems need a way to distinguish between good and poor posture. The simplest approach is threshold-based, where an alert is triggered when a measured angle crosses a set limit. Petropoulos et al.\ used two IMUs on the back and vibrated when spine angles stayed outside a user-defined threshold for too long~\cite{petropoulos2017}, and Sathyapriya et al.\ used a single low-cost IMU with a fixed 20-degree threshold~\cite{gonidjaja2025}.
+
+Supervised machine learning approaches learn from labeled data rather than relying on manually set values. Tang et al.\ found that an SVM (Support Vector Machine) combining orientation and motion features performed best~\cite{tang2020}, and Odesola et al.\ reached 98\% accuracy across 19 posture types with a CNN (Convolutional Neural Network) on a pressure sensor chair~\cite{odesola2025}. Gupta et al.\ instead trained only on good posture data and flagged any deviation as an outlier, reaching 99\% accuracy with an isolation forest~\cite{gupta2021}.
+
+For this project, I chose a threshold-based approach. There was no existing labeled dataset for the Mocopi sensors, so a supervised model would have required far more data collection before it could be built, and threshold-based feedback is easier for users to understand because it is tied directly to a specific angle. However, unlike most threshold-based systems, which use a fixed value such as Sathyapriya et al.'s 20 degrees, the cutoffs in this project were chosen from participant data and applied relative to each user's own neutral posture.
+
+\subsection{Feedback System Design}
+
+Accurately classifying posture is only half of the problem, while the other half is designing feedback that users will actually respond to. Odesola et al.\ describe this as one of the biggest problems in the field, since most studies focus on classification accuracy while ignoring how feedback is delivered~\cite{odesola2025}.
+
+Petropoulos et al.\ used vibration motors to give haptic feedback when posture thresholds were exceeded, with the option to turn alerts off entirely~\cite{petropoulos2017}, and Gupta and Sharma used haptic feedback in a cervical spine monitor, with 80\% of participants saying it helped them correct their posture~\cite{guptasharma2025}. Matsumoto and Takano delivered posture notifications through smartwatches, noting that devices people already own lower the barrier to adoption~\cite{matsumoto2016}.
+
+Building on this research, the Posture Coach uses feedback that escalates over time, starting with a yellow warning and moving to a red alert with a sound if poor posture continues, along with a summary every five minutes. Like Petropoulos et al.'s system, alerts only trigger when poor posture lasts for some time, so brief movements do not set them off.
+
+\subsection{Real-Time Visualization and Game Engines}
+
+Rehabilitation research has shown that 3D avatars and game engines can work well for health feedback. Pedraza-Hueso et al.\ built a Unity and Microsoft Kinect platform that mapped users' movements onto an avatar in real time and triggered feedback when joint angles fell outside therapist-configured ranges~\cite{pedraza2015}, and Haces-Garcia and Zhu showed that joint angle data computed outside of Unity can be accurately imported into a Unity visualization~\cite{duran2025}. However, neither system uses data from a full-body wearable IMU system. My project combines these areas by streaming live Mocopi data into a Unity avatar and using real-time joint angles to drive posture alerts, a combination I did not find in prior work.
+
+%%
+%% SECTION 4: Methods
+%%
+\section{Methods}
+
+This section describes how posture data was collected, how the posture cutoffs were found and tested, how the final Posture Coach system works, and how its usability was evaluated.
+
+\subsection{Overview}
+
+When working on this project, I split it up into 3 stages. First, I recorded 23 participants holding a set of good and poor sitting and standing postures while wearing the Mocopi sensors. Second, I used this data to find a cutoff angle for each posture problem. Third, I built these cutoffs into the Posture Coach, a real-time system in Unity that calibrates to each user, detects whether they are sitting or standing, and gives feedback when their posture moves past a cutoff. A second round of user testing then evaluated how usable participants found the final system.
+
+\subsection{Data Collection Procedure}
+
+Twenty-three Occidental College undergraduate students were recruited through scheduling an appointment to participate from an email that was sent to the entire campus. All participants gave informed consent under IRB approval. Participants varied in height and body type. Two practiced posture regularly and attended a posture class offered at Occidental College, and five had conditions or backgrounds that could affect their posture, such as scoliosis or a competitive swimming background.
+
+Each participant wore all twelve Mocopi sensors and held a series of postures for 15 seconds each. The sitting postures were Straight (an exaggerated upright posture), Slouched (an exaggerated slouch), Comfortable/Normal, Leaning Left, Leaning Right, Legs Crossed Left, and Legs Crossed Right. The standing postures were Straight, Standing Upright, Slouched, Comfortable/Normal, Weight Shifted Left, and Weight Shifted Right. Between postures, participants returned to a neutral position and held it for a 15-second Reset recording. This gave each participant 23 recordings, for 529 in total. During each recording, the posture angles described in Section~\ref{sec:angles} were calculated and saved for every frame.
+
+\subsection{Data Cleaning and Outlier Review}
+
+Before setting any cutoffs, I checked the data for recordings that might be mistakes, such as a sensor slipping or a participant misunderstanding the instructions. For each angle in each posture, I compared each participant's average to the median of the other participants, scaled by the median absolute deviation (MAD). This works like a z-score, but it uses the median instead of the average, so a few extreme values can't throw it off~\cite{leys2013}. One recording ended up being removed because the participant misunderstood the instructions for the standing weight shift and bent one knee instead, so that recording did not show the intended posture. Two other recordings were also excluded because the sensors stopped updating partway through, so they did not capture the participant's posture. All other flagged participants were kept. Their unique values came from real differences in how their bodies sit and stand, such as scoliosis or a swimmer's rounded shoulders, rather than from errors in the recording. Removing them would have made the cutoffs fit a narrower range of bodies, which is the kind of bias this project aims to avoid. The group averages also changed only slightly when these participants were left out, so keeping them did not really affect the overall results.
+
+The Comfortable/Normal recordings were not used to choose cutoffs. Because participants sat or stood however felt natural, these recordings could not be labeled as clearly good or clearly poor posture.
+
+\subsection{Measuring Posture Angles}\label{sec:angles}
+
+Every posture angle in this project measures how far a line between two joints tilts away from vertical. To make the angles mean the same thing no matter which way a person is facing in the room, they are measured relative to the person's own body instead of the room. The body's ``right'' direction is the line from the left hip joint to the right hip joint, flattened so it is horizontal. ``Up'' is straight up, and ``forward'' is the direction perpendicular to both.
+
+To measure how far a body segment tilts forward, such as the line from the hips to the head, the vector $\mathbf{v}$ between the two joints is compared against the forward direction $\mathbf{f}$ and the up direction $\mathbf{u}$:
+\begin{equation}
+\theta = \operatorname{atan2}(\mathbf{v} \cdot \mathbf{f},\ \mathbf{v} \cdot \mathbf{u})
+\end{equation}
+The dot product $\mathbf{v} \cdot \mathbf{f}$ measures how far the segment reaches forward, and $\mathbf{v} \cdot \mathbf{u}$ measures how far it reaches up. The atan2 function turns those two distances into an angle in degrees, where 0\dg{} is perfectly upright and positive values mean leaning forward. Using the right direction instead of forward gives the sideways tilt. Table~\ref{tab:angles} lists the angles used by the final system.
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.2\columnwidth}>{\raggedright\arraybackslash}p{0.4\columnwidth}>{\raggedright\arraybackslash}p{0.24\columnwidth}}
+\toprule
+\textbf{Angle} & \textbf{What it measures} & \textbf{What it's used for} \\
+\midrule
+Forward Lean & Forward tilt of the line from hips to head & Slouching \\
+Pelvic Tilt & Forward tilt of the line from hips to lower spine; negative values mean the pelvis rolls backward & Slouching \\
+Shoulder Tilt & Angle of the line between the shoulders compared to horizontal & Leaning to one side \\
+Thigh Symmetry & Difference between the left and right thigh angles & Crossed legs \\
+Body Sway & Sideways angle of the hips over the midpoint of the feet & Shifting weight (standing) \\
+Hip-Thigh Angle & Average angle of the thighs from vertical, about 0\dg{} standing and about 70\dg{} sitting & Sitting vs.\ standing detection \\
+\bottomrule
+\end{tabular}
+\caption{Posture angles used by the final system and what each one detects}
+\label{tab:angles}
+\end{table}
+
+\subsection{Baseline Correction}\label{sec:baseline}
+
+Even when two people sit the same way, the sensors can give different angles because of differences in body shape and where the straps sit. To handle this, the system first records each person's neutral posture and then measures every angle as a change from that neutral.
+
+For example, if a person's forward lean is 13\dg{} in their neutral posture and later reads 18\dg, the system records it as 5\dg{} of forward lean, because they moved 5\dg{} past their own neutral. Someone else whose neutral reads 0\dg{} would need to reach 5\dg{} to get the same result. This way, a cutoff like ``more than 4.5\dg{} of forward lean'' means the same thing for every user. Neutral values are recorded separately for sitting and standing.
+
+\subsection{Finding the Thresholds}
+
+Before searching for cutoffs, I corrected every participant's angles to their own neutral posture (Section~\ref{sec:baseline}), because the same posture can produce different raw angles on different bodies. Each participant's neutral was the average of their Reset recordings. I used the average because participants returned to neutral several times during the session, and averaging these gives a steadier baseline than any single recording. Sitting and standing each had their own neutral, since the same angle can read very differently in the two positions.
+
+Each posture problem was matched to the angle that changes most when that problem happens (Table~\ref{tab:angles}). Leaning to one side lowers one shoulder, so leaning uses shoulder tilt. Crossing the legs raises one thigh higher than the other, so it uses thigh symmetry. Shifting weight moves the hips over one foot, so it uses body sway. Since leaning and shifting weight can happen to either side, I used the size of the change and ignored its direction, so one cutoff covers both sides.
+
+To search for the best cutoff, for each problem, I tried about 400 possible cutoffs spread evenly across the range of angles in the data. For each cutoff, I measured how much poor posture it caught and how much good posture it correctly left alone, and kept the one with the highest balanced accuracy (Section~\ref{sec:ba}). I used balanced accuracy because a cutoff is only useful if it does both.
+
+Slouching was a special case as participants slouched in two different ways. Some leaned their upper body forward, while others rolled their pelvis backward and barely leaned forward at all, so a forward lean cutoff alone missed them. To catch both kinds of slouching, I combined forward lean and pelvic tilt in an OR rule.
+
+To estimate how well each rule would work for a new user, I measured its accuracy with leave-one-participant-out cross-validation (Section~\ref{sec:lopo}). The full cutoff search was repeated in every round, so the participant being tested never had any say in the cutoff used on them. The cutoffs built into the Posture Coach were chosen from the posture recordings before the second round of testing. Table~\ref{tab:rules} reports how accurately those cutoffs classify all 23 participants, along with a cross-validated estimate of how well the cutoff search works for new users.
+
+Finally, to see whether correcting each person's neutral posture actually made a difference, I repeated the whole process using raw angles without calibration and compared the results (Section~\ref{sec:calibration}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/posture_coach_screens.png}
+\caption{The Posture Coach interface. (a) Calibration, where the user holds a relaxed posture for 10 seconds. (b) Good posture. (c) A yellow warning, with the affected part of the avatar highlighted and a message explaining the problem. (d) A red alert after poor posture continues.}
+\label{fig:screens}
+\end{figure}
+
+\subsection{The Posture Coach System}
+
+Before monitoring posture actually begins, the system runs a short calibration for each mode, first sitting and then standing. The user is given 5 seconds to get into a comfortable neutral position, and the system then records 10 seconds of data and averages it to become that user's neutral posture. The system also checks that the user held still and was not moving around too much during the calibration process. The system also checks that the user is actually sitting or standing as instructed.
+
+To detect sitting and standing, the system uses the hip-thigh angle. When looking at the data from the user study, this angle stayed below 20\dg{} in every standing recording and above 50\dg{} in every sitting recording. The system switches to sitting when the angle rises above 40\dg{} and to standing when it drops below 30\dg, and the new angle must hold for 2 seconds before the switch happens. The gap between 30\dg{} and 40\dg{} prevents the mode from flickering back and forth when the angle sits near a single cutoff.
+
+On every frame, the system compares the user's corrected angles against the rules for the current mode. If more than one rule is broken, the system reports the one furthest past its cutoff, which prevents one problem from triggering several alerts. For example, leaning to the side can also increase forward lean slightly. For leaning and weight shifting, the system also reports which side. After 1 second of poor posture, a yellow warning appears and the affected part of the avatar is highlighted. If poor posture continues for 20 seconds, a red alert appears with a sound, and it repeats every 60 seconds while the problem continues. The warning clears after 3 seconds of good posture, and shorter good moments do not reset the timer, so the feedback does not flicker. Every 5 minutes, the system shows a summary of how much of that time was spent in good posture and in each posture problem. Each session's calibration and frame-by-frame results are saved to files so they can be analyzed later.
+
+Figure~\ref{fig:screens} shows the main screens of the system, and Figure~\ref{fig:summary} shows an example of the 5-minute summary.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/posture_coach_summary.png}
+\caption{An example 5-minute summary, showing the share of time spent in good posture and in each posture problem, along with a tip for the most common problem.}
+\label{fig:summary}
+\end{figure}
+
+\subsection{User Testing}\label{sec:usertesting}
+
+For user testing, nine participants returned to test the final iteration of the system. Each session took about 20 minutes. Participants were instructed to put on all the sensors then asked to use the system while sitting and standing for about 15 minutes. Afterward, they completed a survey with the ten SUS items (Section~\ref{sec:sus}), a 0--10 rating of how likely they would be to recommend the system, and three open-ended questions about anything they found confusing, anything that was uncomfortable, and any other feedback.
+
+\subsection{Alternatives Considered}
+
+As discussed in Section~\ref{sec:classification}, I chose cutoffs instead of a supervised machine learning classifier because there was no labeled Mocopi posture dataset, 23 participants is a small sample for training a model that would work for new users, and a cutoff can tell the user exactly which angle was off. Gupta et al.'s one-class approach~\cite{gupta2021} would avoid the need for labeled examples of poor posture, but it would only report that something is wrong, not which posture problem it is.
+
+I also considered using one fixed cutoff for everyone instead of calibrating to each user, since most threshold-based systems take this approach~\cite{gonidjaja2025}. To test whether calibration was worth the extra step, I repeated the cutoff search without it, and the results are compared in Section~\ref{sec:calibration}. Similarly, for slouching, a forward lean cutoff on its own would have been simpler than an OR rule, but it missed participants who slouched mainly by rolling their pelvis backward. I tested both versions, and the results are compared in Section~\ref{sec:orrule}.
+
+Other sensing approaches were ruled out early. Pressure-sensing chairs~\cite{odesola2025,matuska2020} only work in one specific chair and cannot monitor standing posture. Camera-based systems~\cite{vorapojpisut2025} require a camera pointed at the user the whole time, which raises privacy concerns and limits where the system can be used. A wearable system avoids both problems, since it moves with the user and works at any desk.
+
+Finally, I built the real-time system in Unity because it can render a live 3D avatar at high frame rates, Sony provides an official plugin for streaming Mocopi data into it, and it has been used successfully for real-time motion feedback in rehabilitation research~\cite{pedraza2015}.
+
+%%
+%% SECTION 5: Evaluation Metrics
+%%
+\section{Evaluation Metrics}
+
+Evaluating a posture monitoring system involves more than just looking at how well it detects poor posture. The system also needs to be something users actually find useful, and the feedback needs to be something they will pay attention to instead of learning to ignore. For this reason, I evaluated the Posture Coach with two metrics: how accurately each rule detects poor posture in new users, and how usable participants found the final system.
+
+\subsection{Leave-One-Participant-Out Cross-Validation}\label{sec:lopo}
+
+The approach I chose to test the cutoffs fairly was leave-one-participant-out cross-validation. If a cutoff is chosen and tested using the same people, the result will look better than it really is, because the cutoff was fit to those people's exact data. Cross-validation avoids this by testing on data that was not used to choose the cutoff.
+
+In leave-one-participant-out cross-validation, the data is split by person. In each round, one participant is set aside as the test set, the cutoff is chosen using all of the remaining participants, and the balanced accuracy is measured on the participant who was left out. This repeats until every participant has been left out exactly once, so with 23 participants there are 23 rounds. Averaging the results of all 23 rounds estimates how well the system would work for a new user whose data it has never seen. Tang et al.\ used the same approach, which they call leave-one-subject-out cross-validation, to evaluate their posture recognition system~\cite{tang2020}.
+
+\subsection{Detection Accuracy on Unseen Participants}
+
+The main technical metric is the balanced accuracy of each posture rule (Section~\ref{sec:ba}), measured on participants who were left out of choosing the cutoffs using leave-one-participant-out cross-validation (Section~\ref{sec:lopo}). I used balanced accuracy instead of reporting sensitivity or specificity alone because a posture rule is only useful if it both catches poor posture and leaves good posture alone. I measured it on left-out participants because the Posture Coach is meant to work for new users whose data it has never seen, and testing on the same people used to choose the cutoffs would overestimate how well it does.
+
+\subsection{Usability and User Feedback}
+
+Technical accuracy alone does not fully show you whether a posture monitoring system is actually useful. Odesola et al.\ made this point directly, mentioning how most posture research gets caught up in classification accuracy while paying very little attention to how feedback is delivered, and that a system users find confusing, uncomfortable, or easy to tune out will not change anyone's behavior, no matter how well it detects poor posture~\cite{odesola2025}. Sathyapriya et al.'s system is a perfect example of this, achieving 90\% posture detection accuracy but with a detection delay of 1.2 seconds~\cite{gonidjaja2025}.
+
+To measure usability, participants completed the System Usability Scale (SUS) after both rounds of user testing (Section~\ref{sec:sus}). I chose the SUS because it is short, widely used, and has a well-established average score of 68 to compare against~\cite{brooke1996,bangor2008}. Participants also rated how likely they would be to recommend the system on a scale from 0 to 10, which gives a simple overall measure of satisfaction. Finally, three open-ended questions asked what was confusing, what was uncomfortable, and any other feedback.
+
+\subsection{Metrics Not Used and Why}
+
+When conducting a literature review, there were a few metrics that came up a lot that I thought about using, but decided against at this stage in my project.
+
+One of those metrics was angle accuracy against a reference measurement, such as a goniometer, using mean absolute error (MAE), as Nimshi et al.\ did~\cite{nimshi2026}. I did not use this because the Posture Coach never relies on the exact angle of a person's spine. Every rule measures how much an angle changes from the user's own neutral posture, so what matters is whether those changes separate good and poor posture, which balanced accuracy measures directly.
+
+Long-term behavior change would also be a really interesting measure to look at. Knowing whether someone's posture actually improves over days or weeks of using the system would definitely give me a lot of data to work with that would tell me a lot about whether the system works more than just having a single session. Wang et al.\ found that even short posture interventions had noticeable effects on productivity and physical comfort~\cite{wang2023}, which makes me think a longer study would be really worth doing at some point. The issue is that it would need a multi-week design with repeated measurements, which just is not feasible within this project's timeline. It is definitely something I want to come back to in future work.
+
+Another metric that was mentioned in some research was physiological validation, like using electromyography to check that what the system calls good posture actually lines up with reduced muscle strain, which would be the gold standard for showing that the thresholds are clinically useful. Koca and Koca pointed out that posture monitoring research should eventually move toward validation against clinical standards like radiographic measurements~\cite{koca2025}. That is way beyond the scope of this project, but it is useful to keep in mind when thinking about how confident I can be in what the thresholds actually mean.
+
+%%
+%% SECTION 6: Results and Discussion (of the mini-project)
+%%
+\section{Results and Discussion}
+
+This section presents the accuracy of the final posture rules, the effects of calibration and of combining angles for slouch detection, and the results of both rounds of usability testing. It then compares these results with published systems and discusses the limitations of the study.
+
+\subsection{Posture Rules and Accuracy}
+
+Table~\ref{tab:rules} shows the five rules used in the final Posture Coach and the balanced accuracy of each, both across all participants and with leave-one-participant-out cross-validation. All values are changes from the user's own neutral posture.
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.14\columnwidth}>{\raggedright\arraybackslash}p{0.16\columnwidth}>{\raggedright\arraybackslash}p{0.24\columnwidth}>{\centering\arraybackslash}p{0.1\columnwidth}>{\centering\arraybackslash}p{0.1\columnwidth}}
+\toprule
+\textbf{Mode} & \textbf{Posture problem} & \textbf{Rule (flag if\ldots)} & \textbf{All} & \textbf{CV} \\
+\midrule
+Sitting & Slouching & Forward Lean $>$ 4.5\dg{} or Pelvic Tilt $<$ $-$15\dg & 97\% & 95\% \\
+Sitting & Leaning to one side & $|$Shoulder Tilt$|$ $>$ 2.4\dg & 99\% & 100\% \\
+Sitting & Legs crossed & Thigh Symmetry $>$ 5.1\dg & 100\% & 100\% \\
+Standing & Slouching & Forward Lean $>$ 3.0\dg{} or Pelvic Tilt $<$ $-$23\dg & 97\% & 97\% \\
+Standing & Shifting weight & $|$Body Sway$|$ $>$ 2.7\dg & 100\% & 99\% \\
+\bottomrule
+\end{tabular}
+\caption{Final posture rules and their balanced accuracy. ``All'' is the accuracy of the Posture Coach's cutoffs across all 23 participants, and ``CV'' is the cross-validated accuracy on participants left out of choosing the cutoffs.}
+\label{tab:rules}
+\end{table}
+
+All five rules reached between 95\% and 100\% balanced accuracy on participants who were left out of choosing the cutoffs, which suggests that a small number of angle cutoffs can reliably detect common posture problems. The rules for leaning, crossed legs, and weight shifting performed best because each of these postures produces a large, distinct change in a single angle. Crossing the legs, for example, changes thigh symmetry far more than any other posture does, so crossed and uncrossed moments barely overlapped. Slouching was harder to detect, especially while sitting. Most participants slouched well past the cutoffs, but a few slouched only slightly, so their slouching looked very similar to their good posture. Because these two groups overlapped, no single pair of cutoffs could separate them perfectly.
+
+\subsection{Effect of Calibration}\label{sec:calibration}
+
+Table~\ref{tab:calibration} compares the accuracy of each rule with and without calibration to the user's neutral posture.
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\columnwidth}>{\centering\arraybackslash}p{0.25\columnwidth}>{\centering\arraybackslash}p{0.25\columnwidth}}
+\toprule
+\textbf{Posture problem} & \textbf{Without calibration} & \textbf{With calibration} \\
+\midrule
+Sitting slouch & 84\% & 95\% \\
+Sitting lean & 99\% & 100\% \\
+Legs crossed & 100\% & 100\% \\
+Standing slouch & 92\% & 97\% \\
+Weight shift & 97\% & 99\% \\
+\bottomrule
+\end{tabular}
+\caption{Cross-validated balanced accuracy with and without calibration to each user's neutral posture}
+\label{tab:calibration}
+\end{table}
+
+Calibration improved or matched accuracy for every rule, and it made the largest difference for sitting slouch, which rose from 84\% to 95\%. This is the rule where people's neutral posture varied the most. A participant whose relaxed sitting posture already leaned forward could look like they were slouching when compared to someone who naturally sat straighter, even though both were sitting normally for their own bodies. Measuring change from each person's neutral removed these differences. Standing slouch also improved, from 92\% to 97\%. The other rules changed less because leaning, crossing the legs, and shifting weight already produce changes that are large compared to the differences between people's neutral postures.
+
+\subsection{Combining Angles for Slouch Detection}\label{sec:orrule}
+
+Using forward lean alone, the sitting slouch rule reached 84\% balanced accuracy. Adding pelvic tilt in an OR rule raised it to 95\%. Participants slouched in two different ways. Some hunched forward, which increased their forward lean, while others rolled their pelvis backward, which lowered their pelvic tilt but barely changed their forward lean. A forward lean cutoff on its own missed the people who slouched back, while the OR rule caught both. This finding also supports using a full-body sensor system. A single sensor on the upper back, which is common in posture research~\cite{petropoulos2017,gonidjaja2025}, would likely miss people who slouch mainly through the pelvis.
+
+\subsection{Usability Results}\label{sec:usability}
+
+In the second round, the final Posture Coach received an average SUS score of 75.8 (SD 16.2, median 85), compared with 67.3 (SD 17.7) for the earlier version in the first round. Six of the nine participants in the second round gave a score of 80 or higher. The average during the second round falls above the general SUS average of 68. The median rating for how likely participants would be to recommend the system also rose from 6 in the first round to 8 in the second round.
+
+All nine participants had scores from both rounds. Six rated the final system higher, one gave the same score, and two rated it lower, for an average increase of 4.2 points. However, neither difference was statistically significant. The second round scores were not significantly different from the SUS average of 68 (Wilcoxon signed-rank test, $p = 0.20$), and the paired change between rounds was not significant either ($p = 0.38$). With this few participants, the improvement should be seen as a promising trend rather than proof that the final system is more usable.
+
+Eight of nine participants agreed that the system was easy to use and that its functions were well integrated, eight disagreed that it was unnecessarily complex, and none found it inconsistent. Seven of nine felt confident using it. The weakest item was whether participants would need technical support to use the system, where responses were split. This makes sense, since putting on twelve sensors and connecting them to the software requires more setup than a typical app.
+
+When looking at the responses for the open ended questions, there were three main themes. The first was that participants felt like the feedback was too strict. Several participants said the feedback flagged them too often, including when they were stretching or moving briefly. The second was that the way they calibrated the sensors affected the accuracy. Some participants noticed that if they calibrated while slouching or leaning back, the system became less accurate afterward. Because the calibration only checks that the user is holding still, a slouched calibration becomes that user's ``neutral,'' and later slouching is measured from it. The third was the fit of the sensor straps. Some participants mentioned that the straps did not fit well, suggesting a need for more strap sizes.
+
+\subsection{Comparison to Published Work}
+
+Compared with published wearable posture systems, the Posture Coach's accuracy of 95--100\% is similar to or higher than what most of them report. Huang et al.'s review found that IMU-based systems typically reach around 90\% detection accuracy~\cite{huang2023}, and Sathyapriya et al.\ reported 90\% using a single IMU with a fixed 20\dg{} threshold~\cite{gonidjaja2025}. Gupta et al.\ reached 92\% with a single neck sensor and 99\% using an isolation forest~\cite{gupta2021}, while Mascret et al.\ reached 98\% for 12 body motions using an SVM~\cite{mascret2022}, and Odesola et al.\ reached 98\% across 19 postures using a pressure-sensing chair and a CNN~\cite{odesola2025}. Each study used different postures, sensors, participants, and evaluation methods. Many published results are measured on data from the same participants used to train the system, while the results in this paper are measured only on participants the cutoffs had never seen, which is a stricter test. The Posture Coach also reaches this accuracy with simple cutoffs instead of a trained model.
+
+\subsection{Limitations}
+
+Several limitations affect how these results should be interpreted. First, the cutoffs were set using postures that participants exaggerated and held for only 15 seconds in a lab setting. Real-world slouching is often more subtle, so accuracy in daily use may be lower than the results in Table~\ref{tab:rules}. Second, all 23 participants were Occidental College undergraduates. Although they varied in height and body type, the sample does not represent older adults, office workers, or people with a wider range of body types and physical conditions, so the cutoffs may not generalize to these groups. Third, the sample size was small. The cutoffs came from 23 participants and only nine returned for the second round, so the results may change with a larger and more varied group. Fourth, the higher usability scores in the second round may not come entirely from improvements to the system. All second round participants had already taken part in the user study, so some of the increase may come from their familiarity with the sensors and the study. Fifth, second round sessions lasted only about 20 minutes, so the study cannot show how the system holds up, or whether people keep paying attention to the feedback, over hours or weeks of use. Sixth, the sensors had to be recalibrated multiple times during sessions, and there was no consistent schedule for when this happened across participants, so some participants' data may have been recorded with more sensor drift than others. Finally, the calibration step checks only that the user holds still, not that they are sitting or standing upright, and the Mocopi sensors can slowly drift over long sessions.
+
+%%
+%% SECTION 7: Ethical Considerations
+%%
+\section{Ethical Considerations}
+
+Creating a system that uses and monitors human data and makes judgments about posture does raise some ethical questions that need to be answered. This section explores 5 key areas of concern, including sensor-based measurement, diversity in design and representation, data privacy, societal implications, and questions around who actually has access to health technology like this.
+
+\subsection{Bias in Sensor-Based Measurement}
+
+One of the biggest ethical concerns with this system is the potential for bias in how the sensors measure posture across different bodies. In this project, the same posture often produced different raw angles for different participants, because body characteristics like torso length, body type, and spinal shape interacted with sensor placement. If the thresholds are built around a narrow sample of participants, the system could end up unfairly flagging certain users as having poor posture when the real issue is that the thresholds were never designed with their bodies in mind.
+
+Prior work supports this concern. Donaldson, Bayne, and Bezodis found differences of up to 35 degrees in IMU orientations between participants holding the same posture~\cite{donaldson2021}, and Lind et al.\ found that small differences in sensor placement can change measurements by 5--7 degrees~\cite{lind2023}. Colvonen et al.\ also warned that wearable health studies often use demographically narrow samples, so inaccuracies affecting minority groups can go unnoticed~\cite{colvonen2020}.
+
+These concerns are a big part of why I chose a personalized calibration approach. By capturing each user's individual baseline rather than applying a fixed population-level threshold, I tried to reduce the risk of misclassifying postures that are perfectly normal for a particular body. The results support this, since calibration raised the accuracy of the sitting slouch rule from 84\% to 95\%. That said, calibration alone does not fully solve the problem. Because each user's neutral posture becomes their reference point, the system detects changes from how a person usually sits or stands, not whether that posture is healthy, and it cannot tell whether a user calibrated while slouching.
+
+\subsection{Diversity in Design and Representation}
+
+Related to bias is the question of whose bodies are actually centered in the design of this system. Hokka found that when designers do not account for the full range of human bodies, wearable products tend to work well for a narrow group of users while failing others in ways the designers often do not notice~\cite{hokka2022}. This is directly relevant to a system that makes assumptions about what good posture looks like and whose body can achieve it.
+
+To address this, I recruited participants of different heights and body types, including five whose conditions or backgrounds could affect their posture, such as scoliosis or years of competitive swimming. When their data stood out, I kept it in the analysis instead of removing it as an outlier, since removing it would have made the cutoffs fit an even narrower range of bodies. However, all participants were undergraduates of a similar age, and a group of five was too small to tell whether the rules work equally well for people with these conditions.
+
+\subsection{Data Privacy}
+
+Collecting body movement data raises real privacy concerns, since data from wearable devices can reveal a lot about a person's physical condition, daily habits, and health status~\cite{banerjee2018}. For this project, I received IRB approval before any data collection began, and all participants gave informed consent. Each participant signed two copies of the consent form, keeping one, and the second copy was stored in my advisor's locked office so that names were kept separate from the data. Each participant was identified only by a number, and the anonymized posture recordings and survey responses are stored in a private GitHub repository shared only with the course instructor.
+
+\subsection{Societal Implications}
+
+A tool that helps people notice poor posture could be genuinely valuable, but a system that tells someone their posture is poor is also, in a way, telling them something about their body. This concern came up directly in the second round of testing, where several participants said the feedback felt too strict and flagged them even when they were stretching or moving briefly. The Posture Coach tries to reduce this by waiting before giving feedback, starting with a gentle yellow warning, and showing summaries instead of only pointing out mistakes.
+
+\subsection{Local and Global Inequity}
+
+There is also a real concern about who will be able to use this system. A single Mocopi set of six sensors costs about \$450~\cite{gizmodo2023}, and the twelve-sensor setup used in this project requires two sets, along with a computer capable of running Unity. Lower economic status is consistently linked to reduced access to health tools and worse health outcomes, so a health technology that only works for higher-income users risks making existing inequities worse~\cite{mcmaughan2020}.
+
+At the global level, wearable motion capture technology is largely concentrated in high-income countries, and the ergonomic guidelines behind posture thresholds were developed mostly in Western contexts~\cite{lind2023}. This project cannot fix these systemic issues, but the approach could eventually be adapted for lower-cost sensor setups.
+
+%%
+%% SECTION 8: Conclusion
+%%
+\section{Conclusion and Future Work}
+
+This paper presented the Posture Coach, a live posture monitoring system built with the Sony Mocopi wearable sensors and Unity. It calculates posture angles in real time, calibrates to each user's own neutral posture, automatically detects whether the user is sitting or standing, and gives escalating feedback when posture moves past a cutoff.
+
+Using recordings from 23 participants, I found cutoff rules for five common posture problems: slouching while sitting, leaning to one side, crossing the legs, slouching while standing, and shifting weight onto one leg. Tested on participants who were left out of choosing the cutoffs, these rules reached between 95\% and 100\% balanced accuracy, and calibrating to each user's neutral posture raised sitting slouch accuracy from 84\% to 95\%. In the second round of user testing, the final system received an average SUS score of 75.8, above the average of 68. Together, these results show that a full-body wearable system with simple, per-user cutoffs can detect common posture problems accurately while staying easy to understand and use.
+
+There are several directions for future work. The cutoffs and alert timing could be made less strict or adjustable by the user, and the calibration step could check that users are sitting or standing upright, since participants found the feedback too strict and noticed that calibrating while slouched reduced accuracy. A longer study in real work and study settings would show whether the system changes posture habits over time, and testing with a larger and more diverse group would show whether the cutoffs generalize. Finally, exploring whether fewer or lower-cost sensors could detect the same problems would make the system more accessible.
+
+Overall, this project turns a wearable motion capture system into a practical posture coach that works across different bodies, providing a starting point for future tools that help people build better posture habits.
+
+%%
+%% SECTION 9: Replication
+%%
+
+\section{Replication Instructions}
+
+This section describes how this project can be replicated for future use.
+
+\subsection{Software and Hardware Requirements}
+
+\begin{itemize}
+\item Windows 10 or 11 (64-bit)
+\item Unity Hub and Unity Editor 6000.5.5f1 (Unity 6.5). Other Unity 6 versions may work, but this is the version the project was built and tested with.
+\item Two Sony mocopi sets (twelve sensors) for twelve-sensor Professional Mode, two mocopi sensor data receivers
+\item mocopi PC application, version 3.2.3
+\item mocopi Receiver Plugin for Unity, version 1.1.0 (included in the repository under \path{Assets/MocopiReceiver})
+\item TextMesh Pro (included with Unity) and the BVH Tools plugin (included in the repository under \path{Assets/Plugins})
+\end{itemize}
+
+\subsection{Running the Posture Coach}
+
+\begin{enumerate}
+\item Clone the repository: \url{https://github.com/joyy04/posture-comps}
+\item In Unity Hub, click Add then Add project from disk and select the cloned folder. If Unity Hub asks to install Editor 6000.5.5f1, install it.
+\item Open the scene \path{Assets/Scenes/PostureCoach.unity}.
+\item Put on the twelve sensors following Sony's placement guide, then connect and calibrate them in the mocopi PC application.
+\item In the mocopi PC application, set it to send motion data to this computer on port 12351, which matches the MocopiSimpleReceiver object in the scene.
+\item Press Play in Unity. Once the avatar moves with you, follow the on-screen instructions to calibrate, first sitting and then standing.
+\item Session data is saved automatically to \path|%USERPROFILE%\AppData\LocalLow\DefaultCompany\Posture\| as \path|{ID}_Coach_{date}.csv| and \path|{ID}_Calibration_{date}.csv|.
+\end{enumerate}
+
+\subsection{Data Availability}
+
+All data is available in the Data folder of the repository, with participants identified only by number.
+\begin{itemize}
+\item \path{Data/Phase1/} contains each participant's posture recordings as CSV files, one folder per participant.
+\item \path{Data/Survey/} contains the usability scores from both rounds of testing (\path{round1_survey.csv} and \path{round2_survey.csv}).
+\item \path{Data/Survey/full/} contains the complete survey responses from both rounds, with names, IP addresses, and locations removed.
+\item The original BVH motion recordings are available separately at \url{https://drive.google.com/drive/folders/1vL9ZEYhPQj_ODAwO5vTSDe6ZLIRqVN6I?usp=sharing}, since they are too large to store in the repository.
+\end{itemize}
+
+%%
+%% SECTION 10: Code Architecture
+%%
+\section{Code Architecture Overview}
+
+The Posture Coach is written in C\# as a set of Unity scripts in \path{Assets/PostureCoach/}, separate from the Phase 1 data collection scripts in \path{Assets/Scripts/} and the Sony mocopi Receiver Plugin in \path{Assets/MocopiReceiver/}. Each script has a single responsibility, and data moves through them in one direction every frame, so one part of the system, such as a cutoff or the alert timing, can be changed without touching the others.
+
+\subsection{System Diagram}
+
+Figure~\ref{fig:architecture} shows how data flows through the system on each frame.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.70\columnwidth]{figures/code_architecture_diagram_bw.pdf}
+\caption{Data flow through the Posture Coach on each frame}
+\label{fig:architecture}
+\end{figure}
+
+
+\subsection{Script Roles}
+
+PostureCoach is the main controller that moves each session through calibration, live monitoring, and summaries, and passes data between the other scripts. PostureMetrics calculates the posture angles from the avatar's joints using the same formulas as the data collection script, so live angles match the data the cutoffs were chosen from. CalibrationRecorder records and checks each user's neutral posture, ModeDetector decides whether the user is sitting or standing, PostureRules applies the five cutoff rules, and AlertManager decides when to show yellow and red alerts. PostureCoachUI, SkeletonVisualizer, SessionSummary, and CoachLogger handle the on-screen feedback, avatar highlights, 5-minute summaries, and saved session logs, and CoachSettings stores every cutoff and timing value in one place.
+
+\subsection{Extending the System}
+
+All cutoffs and timing values are stored in CoachSettings, so they can be adjusted in the Unity Inspector without changing any code. To add a new posture problem, a developer would calculate any new angle in PostureMetrics, add a rule in PostureRules, add its cutoff to CoachSettings, and add its message in PostureCoachUI. Because AlertManager is separate from the rules, new types of feedback, such as vibration, can be added without changing them, and each session's CSV log shows exactly which angle triggered each alert.
+
+
+\printbibliography
+
+\end{document}
